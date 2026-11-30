@@ -57,6 +57,7 @@ import { TRANSCRIPT_DIRECTIVE_AREA, type TranscriptDirectiveContribution } from 
 import { setYoloEnabled } from '@/lib/yolo-session'
 import { $connectionsRegistry } from '@/store/connection-registry-state'
 import { watchDeadSessionPrune } from '@/store/dead-session-prune'
+import { watchInbox } from '@/store/inbox'
 import { $interfaceMode, $showsAdvancedChrome, setModeContext, toggleSimpleMode } from '@/store/interface-mode'
 import {
   $fileBrowserOpen,
@@ -97,7 +98,7 @@ import { $botChatScopes } from '@/store/session-states'
 import { watchUnreadWriteGuard } from '@/store/session-unread-remote'
 import { $statusbarVisible } from '@/store/statusbar-prefs'
 import { toggleTaskFloat } from '@/store/task-float'
-import { isBrowserWindow, isHudWindow, isTaskFloatWindow } from '@/store/windows'
+import { isAuxiliaryWindow, isBrowserWindow, isHudWindow, isMainWindow, isTaskFloatWindow } from '@/store/windows'
 
 import { BrowserPopoutShell } from '../chat/browser-popout-shell'
 import type { SessionDragPayload } from '../chat/composer/inline-refs'
@@ -114,6 +115,7 @@ import {
   WorkspaceTabMenu
 } from '../chat/session-tile'
 import { AppContextMenu } from '../context-menu/app-context-menu'
+import { usePresenceRoute } from '../hooks/use-presence-route'
 import { HudShell } from '../hud/hud-shell'
 import { $terminalTakeover, setTerminalTakeover } from '../right-sidebar/store'
 import { terminalPaletteToggle } from '../right-sidebar/terminal/reveal-focus'
@@ -494,6 +496,12 @@ watchSessionPins()
 // Release unread-write guards once a list page confirms the value we wrote.
 watchUnreadWriteGuard()
 
+// Scheduled-job results (sidebar Inbox row + new-result alerts). Session
+// windows/HUD/Browser render no sidebar; only the main window raises alerts.
+if (!isAuxiliaryWindow()) {
+  watchInbox({ announce: isMainWindow() })
+}
+
 // Drop local pins/drafts/queued prompts whose sessions no longer exist on the
 // backend — otherwise every boot re-requests the dead ids and 404s on each.
 watchDeadSessionPrune()
@@ -800,6 +808,8 @@ registerPaneCloser('files', () =>
 export function ContribController() {
   const sidebarOpen = useStore($sidebarOpen)
   const statusbarVisible = useStore($statusbarVisible)
+
+  usePresenceRoute()
 
   // HUD mode is the SAME app with its frame removed: the wiring (gateway,
   // sessions, streams, submit) mounts identically, and only the shell around
